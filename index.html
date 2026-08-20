@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2D Momentum Collision Simulator</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f4f7f6;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+        .quiz-card {
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+            width: 750px;
+            padding: 28px;
+            box-sizing: border-box;
+        }
+        h2 {
+            text-align: center;
+            color: #2c3e50;
+            margin-top: 0;
+            margin-bottom: 16px;
+        }
+        .score-row {
+            display: flex;
+            justify-content: space-around;
+            font-weight: bold;
+            font-size: 1.1em;
+            margin-bottom: 16px;
+        }
+        .correct { color: #2ecc71; }
+        .incorrect { color: #e74c3c; }
+        .graphic-container {
+            border: 1px solid #e0e0e0;
+            border-radius: 12px;
+            padding: 16px;
+            position: relative;
+            background-color: #ffffff;
+            margin-bottom: 20px;
+        }
+        .id-badge {
+            position: absolute;
+            top: 8px;
+            right: 12px;
+            font-size: 11px;
+            color: #aaa;
+            font-family: monospace;
+        }
+        .diagram {
+            width: 100%;
+            height: 320px;
+            display: block;
+        }
+        .parameters-box {
+            background-color: #f0f4f8;
+            border-radius: 8px;
+            padding: 14px 20px;
+            margin-bottom: 16px;
+        }
+        .param-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            row-gap: 10px;
+            font-weight: bold;
+            font-size: 1em;
+        }
+        .p-left { color: #2980b9; }
+        .p-right { color: #c0392b; text-align: right; }
+        .instruction-banner {
+            background-color: #ffe6dc;
+            color: #e65c00;
+            text-align: center;
+            padding: 8px;
+            border-radius: 20px;
+            font-size: 0.95em;
+            font-weight: bold;
+            margin-bottom: 20px;
+        }
+        .inputs-container {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+        .input-group {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-weight: bold;
+        }
+        .input-group label {
+            width: 45%;
+            font-size: 1em;
+        }
+        .label-magnitude { color: #2c3e50; }
+        .label-direction { color: #8e44ad; }
+        .input-wrapper {
+            width: 55%;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .input-group input {
+            flex: 1;
+            padding: 8px;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+            font-size: 0.95em;
+            box-sizing: border-box;
+            text-align: center;
+        }
+        .dot-btn {
+            background-color: #7f8c8d;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            width: 36px;
+            height: 34px;
+            font-size: 1.1em;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.2s;
+            flex-shrink: 0;
+        }
+        .dot-btn:hover {
+            background-color: #616a6b;
+        }
+        .feedback-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            display: inline-block;
+            background-color: transparent;
+            flex-shrink: 0;
+        }
+        .dot-correct { background-color: #2ecc71; box-shadow: 0 0 6px #2ecc71; }
+        .dot-incorrect { background-color: #e74c3c; box-shadow: 0 0 6px #e74c3c; }
+        .dot-syntax { background-color: #e67e22; box-shadow: 0 0 8px #e67e22; }
+        .button-row {
+            display: flex;
+            gap: 12px;
+            margin-top: 24px;
+        }
+        .btn {
+            flex: 1;
+            padding: 12px;
+            border: none;
+            border-radius: 6px;
+            font-size: 1em;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .btn-submit { background-color: #3498db; color: white; }
+        .btn-submit:hover { background-color: #2980b9; }
+        .btn-reset { background-color: #e67e22; color: white; }
+        .btn-reset:hover { background-color: #d35400; }
+    </style>
+</head>
+<body>
+
+<div class="quiz-card">
+    <h2>Perpendicular Momentum Collision</h2>
+    
+    <div class="score-row">
+        <span class="correct">Correct: <span id="correct-count">0</span></span>
+        <span class="incorrect">Incorrect: <span id="incorrect-count">0</span></span>
+    </div>
+
+    <div class="graphic-container">
+        <span class="id-badge">ID: <span id="sim-id">---------</span></span>
+        <svg class="diagram" id="svg-canvas" viewBox="0 0 500 280">
+            <defs>
+                <marker id="arrow-blue" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                    <path d="M 0 0 L 10 5 L 0 10 z" fill="#2980b9"/>
+                </marker>
+                <marker id="arrow-red" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                    <path d="M 0 0 L 10 5 L 0 10 z" fill="#c0392b"/>
+                </marker>
+                <marker id="arrow-black" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                    <path d="M 0 0 L 10 5 L 0 10 z" fill="#2c3e50"/>
+                </marker>
+            </defs>
+
+            <!-- Dynamic Vector Lines and Labels -->
+            <line id="vec1-line" stroke="#2980b9" stroke-width="2.5" marker-end="url(#arrow-blue)"/>
+            <text id="vec1-text" font-size="13" font-weight="bold" fill="#2980b9" text-anchor="middle"></text>
+
+            <line id="vec2-line" stroke="#c0392b" stroke-width="2.5" marker-end="url(#arrow-red)"/>
+            <text id="vec2-text" font-size="13" font-weight="bold" fill="#c0392b" text-anchor="middle"></text>
+
+            <line id="vec-res-line" stroke="#2c3e50" stroke-width="2.5" marker-end="url(#arrow-black)"/>
+        </svg>
+    </div>
+
+    <div class="parameters-box">
+        <div class="param-grid">
+            <span class="p-left" id="param-p1">p₁ = -- kg·m/s</span>
+            <span class="p-right" id="param-p2">p₂ = -- kg·m/s</span>
+        </div>
+    </div>
+
+    <div class="instruction-banner">
+        Round all answers to 1 decimal place.
+    </div>
+
+    <div class="inputs-container">
+        <div class="input-group">
+            <label class="label-magnitude" for="input-mag">Final Momentum Magnitude:</label>
+            <div class="input-wrapper">
+                <input type="text" id="input-mag" placeholder="e.g. 5.4 kg·m/s">
+                <button class="dot-btn" id="dot-btn-mag" onclick="insertSymbol('input-mag', '·')" title="Insert dot symbol">•</button>
+                <span class="feedback-dot" id="dot-mag"></span>
+            </div>
+        </div>
+
+        <div class="input-group">
+            <label class="label-direction" for="input-dir">Final Direction:</label>
+            <div class="input-wrapper">
+                <input type="text" id="input-dir" placeholder="e.g. [20.4° N of E]">
+                <button class="dot-btn" id="deg-btn-dir" onclick="insertSymbol('input-dir', '°')" title="Insert degree symbol">°</button>
+                <span class="feedback-dot" id="dot-dir"></span>
+            </div>
+        </div>
+    </div>
+
+    <div class="button-row">
+        <button class="btn btn-submit" onclick="checkAnswers()">Submit Answer</button>
+        <button class="btn btn-reset" onclick="generateNewProblem()">Restart Quiz</button>
+    </div>
+</div>
+
+<script>
+    let correctTotal = 0;
+    let incorrectTotal = 0;
+
+    let state = {
+        p1: 0,        // Horizontal magnitude
+        p2: 0,        // Vertical magnitude
+        dir1: "",     // 'E' or 'W'
+        dir2: "",     // 'N' or 'S'
+        pTot: 0,      
+        anglePrimary: 0,
+        cardinalPrimary: "",
+        cardinalSecondary: ""
+    };
+
+    function generateId() {
+        const now = new Date();
+        const fullYearString = String(now.getFullYear());
+        const yearDigit = fullYearString.charAt(fullYearString.length - 1);
+        const month = String(now.getMonth() + 1).padStart(2, '0');
+        const day = String(now.getDate()).padStart(2, '0');
+        const randomDigits = String(Math.floor(1000 + Math.random() * 9000));
+        return `${yearDigit}${month}${day}${randomDigits}`;
+    }
+
+    function insertSymbol(inputId, symbol) {
+        const input = document.getElementById(inputId);
+        input.value += symbol;
+        input.focus();
+    }
+
+    function generateNewProblem() {
+        const submitBtn = document.querySelector(".btn-submit");
+        submitBtn.innerText = "Submit Answer";
+        submitBtn.style.backgroundColor = "#3498db";
+
+        ["input-mag", "input-dir"].forEach(id => {
+            const el = document.getElementById(id);
+            el.disabled = false;
+            el.value = "";
+            el.onclick = null;
+        });
+
+        document.getElementById("dot-mag").className = "feedback-dot";
+        document.getElementById("dot-dir").className = "feedback-dot";
+
+        document.getElementById("sim-id").innerText = generateId();
+
+        // Generate Momentum Values
+        state.p1 = parseFloat((Math.random() * 8.5 + 1.2).toFixed(1));
+        state.p2 = parseFloat((Math.random() * 8.5 + 1.2).toFixed(1));
+
+        // Choose Random Quadrant Axes
+        const hDirections = ["E", "W"];
+        const vDirections = ["N", "S"];
+        state.dir1 = hDirections[Math.floor(Math.random() * hDirections.length)];
+        state.dir2 = vDirections[Math.floor(Math.random() * vDirections.length)];
+
+        // Update Text Display with Bracketed Single-Letter Directions
+        document.getElementById("param-p1").innerText = `p₁ = ${state.p1.toFixed(1)} kg·m/s [${state.dir1}]`;
+        document.getElementById("param-p2").innerText = `p₂ = ${state.p2.toFixed(1)} kg·m/s [${state.dir2}]`;
+
+        // Exact Calculations
+        state.pTot = Math.hypot(state.p1, state.p2);
+        state.anglePrimary = Math.atan2(state.p2, state.p1) * (180 / Math.PI);
+        state.cardinalPrimary = `${state.dir2} of ${state.dir1}`;
+        state.cardinalSecondary = `${state.dir1} of ${state.dir2}`;
+
+        renderGraphic();
+    }
+
+    function renderGraphic() {
+        const collisionX = 250;
+        const collisionY = 140;
+        const circleRadius = 22; // Central buffer zone
+
+        const maxVal = Math.max(state.p1, state.p2, state.pTot);
+        const maxPx = 120;
+        const minPx = 65; 
+
+        let px1 = (state.p1 / maxVal) * maxPx;
+        let px2 = (state.p2 / maxVal) * maxPx;
+        let pxRes = (state.pTot / maxVal) * maxPx;
+
+        px1 = Math.max(px1, minPx);
+        px2 = Math.max(px2, minPx);
+        pxRes = Math.max(pxRes, minPx * 1.2);
+
+        const signX = (state.dir1 === 'E') ? 1 : -1;
+        const signY = (state.dir2 === 'N') ? 1 : -1;
+
+        // Vector 1 (Horizontal)
+        const v1_targetX = collisionX - (signX * circleRadius);
+        const v1_startX = v1_targetX - (signX * px1);
+        
+        const line1 = document.getElementById("vec1-line");
+        line1.setAttribute("x1", v1_startX);
+        line1.setAttribute("y1", collisionY);
+        line1.setAttribute("x2", v1_targetX);
+        line1.setAttribute("y2", collisionY);
+
+        const txt1 = document.getElementById("vec1-text");
+        txt1.setAttribute("x", (v1_startX + v1_targetX) / 2);
+        txt1.setAttribute("y", collisionY + (state.dir2 === 'N' ? -12 : 22));
+        txt1.textContent = `${state.p1.toFixed(1)} kg·m/s`;
+
+        // Vector 2 (Vertical)
+        const v2_targetY = collisionY + (signY * circleRadius);
+        const v2_startY = v2_targetY + (signY * px2);
+
+        const line2 = document.getElementById("vec2-line");
+        line2.setAttribute("x1", collisionX);
+        line2.setAttribute("y1", v2_startY);
+        line2.setAttribute("x2", collisionX);
+        line2.setAttribute("y2", v2_targetY);
+
+        const txt2 = document.getElementById("vec2-text");
+        txt2.setAttribute("x", collisionX + (state.dir1 === 'E' ? 55 : -55));
+        txt2.setAttribute("y", (v2_startY + v2_targetY) / 2);
+        txt2.textContent = `${state.p2.toFixed(1)} kg·m/s`;
+
+        // Resultant Vector
+        const radAngle = state.anglePrimary * (Math.PI / 180);
+        const resX1 = collisionX + (signX * circleRadius * Math.cos(radAngle));
+        const resY1 = collisionY - (signY * circleRadius * Math.sin(radAngle));
+
+        const resX2 = collisionX + (signX * (circleRadius + pxRes) * Math.cos(radAngle));
+        const resY2 = collisionY - (signY * (circleRadius + pxRes) * Math.sin(radAngle));
+
+        const lineRes = document.getElementById("vec-res-line");
+        lineRes.setAttribute("x1", resX1);
+        lineRes.setAttribute("y1", resY1);
+        lineRes.setAttribute("x2", resX2);
+        lineRes.setAttribute("y2", resY2);
+    }
+
+    function checkAnswers() {
+        const submitBtn = document.querySelector(".btn-submit");
+
+        if (submitBtn.innerText === "Next Problem") {
+            generateNewProblem();
+            return;
+        }
+
+        const rawMag = document.getElementById("input-mag").value.trim();
+        const rawDir = document.getElementById("input-dir").value.trim();
+
+        const parsedMag = parseMagnitudeInput(rawMag);
+        const parsedDir = parseDirectionInput(rawDir);
+
+        let magState = "math";
+        let dirState = "math";
+
+        if (parsedMag.numValid) {
+            const expectedMag = state.pTot;
+            const magDiff = Math.abs(parsedMag.num - expectedMag);
+            
+            if (magDiff <= 0.15 || magDiff / expectedMag <= 0.05) {
+                magState = parsedMag.unitValid ? "correct" : "syntax";
+            } else {
+                magState = "math";
+            }
+        } else {
+            magState = "syntax";
+        }
+
+        if (parsedDir.numValid) {
+            const expectedPrimary = state.anglePrimary;
+            const expectedSecondary = 90 - state.anglePrimary;
+
+            let angleMatches = false;
+
+            if (parsedDir.cardinal === state.cardinalPrimary) {
+                if (Math.abs(parsedDir.angle - expectedPrimary) <= 0.3) {
+                    angleMatches = true;
+                }
+            } else if (parsedDir.cardinal === state.cardinalSecondary) {
+                if (Math.abs(parsedDir.angle - expectedSecondary) <= 0.3) {
+                    angleMatches = true;
+                }
+            }
+
+            if (angleMatches) {
+                dirState = parsedDir.formatValid ? "correct" : "syntax";
+            } else {
+                dirState = "math";
+            }
+        } else {
+            dirState = "syntax";
+        }
+
+        const dotMag = document.getElementById("dot-mag");
+        const dotDir = document.getElementById("dot-dir");
+        const inputMagEl = document.getElementById("input-mag");
+        const inputDirEl = document.getElementById("input-dir");
+
+        // INCORRECT MATH PATH
+        if (magState === "math" || dirState === "math") {
+            incorrectTotal++;
+            document.getElementById("incorrect-count").innerText = incorrectTotal;
+
+            if (magState === "correct") {
+                dotMag.className = "feedback-dot dot-correct";
+                inputMagEl.disabled = true;
+            } else {
+                dotMag.className = "feedback-dot dot-incorrect";
+                inputMagEl.disabled = true;
+                const cleanVal = inputMagEl.value.split(" (")[0];
+                inputMagEl.value = `${cleanVal} (Expected: ${state.pTot.toFixed(1)} kg·m/s)`;
+            }
+
+            if (dirState === "correct") {
+                dotDir.className = "feedback-dot dot-correct";
+                inputDirEl.disabled = true;
+            } else {
+                dotDir.className = "feedback-dot dot-incorrect";
+                inputDirEl.disabled = true;
+                const cleanVal = inputDirEl.value.split(" (")[0];
+                const expectedPrimaryStr = `[${state.anglePrimary.toFixed(1)}° ${state.cardinalPrimary}]`;
+                inputDirEl.value = `${cleanVal} (Expected: ${expectedPrimaryStr})`;
+            }
+
+            submitBtn.innerText = "Next Problem";
+            submitBtn.style.backgroundColor = "#2ecc71";
+
+        // FORMATTING/SYNTAX WARNING PATH (NO PENALTY)
+        } else if (magState === "syntax" || dirState === "syntax") {
+            if (magState === "syntax") {
+                dotMag.className = "feedback-dot dot-syntax";
+                if (!inputMagEl.value.includes("(Use '·' dot in kg·m/s)")) {
+                    const cleanVal = inputMagEl.value.split(" (")[0];
+                    inputMagEl.value = `${cleanVal} (Use '·' dot in kg·m/s)`;
+                }
+                inputMagEl.onclick = function() {
+                    if (this.value.includes("(Use '·' dot")) {
+                        this.value = this.value.split(" (")[0];
+                    }
+                };
+            } else {
+                dotMag.className = "feedback-dot dot-correct";
+                inputMagEl.disabled = true;
+            }
+
+            if (dirState === "syntax") {
+                dotDir.className = "feedback-dot dot-syntax";
+                if (!inputDirEl.value.includes("(Use brackets: [35.2° N of E])")) {
+                    const cleanVal = inputDirEl.value.split(" (")[0];
+                    inputDirEl.value = `${cleanVal} (Use brackets: [35.2° N of E])`;
+                }
+                inputDirEl.onclick = function() {
+                    if (this.value.includes("(Use brackets:")) {
+                        this.value = this.value.split(" (")[0];
+                    }
+                };
+            } else {
+                dotDir.className = "feedback-dot dot-correct";
+                inputDirEl.disabled = true;
+            }
+
+        // FULLY CORRECT PATH
+        } else {
+            correctTotal++;
+            document.getElementById("correct-count").innerText = correctTotal;
+
+            dotMag.className = "feedback-dot dot-correct";
+            dotDir.className = "feedback-dot dot-correct";
+            inputMagEl.disabled = true;
+            inputDirEl.disabled = true;
+
+            submitBtn.innerText = "Next Problem";
+            submitBtn.style.backgroundColor = "#2ecc71";
+        }
+    }
+
+    function parseMagnitudeInput(str) {
+        const cleanStr = str.replace(/[\[\]]/g, '').trim();
+        const match = cleanStr.match(/^([\d\.]+)\s*(.*)$/);
+        if (!match) return { numValid: false, unitValid: false, num: NaN };
+
+        const num = parseFloat(match[1]);
+        const unit = match[2].trim();
+
+        const isNumValid = !isNaN(num);
+        const isUnitValid = (unit === "kg·m/s");
+
+        return { numValid: isNumValid, unitValid: isUnitValid, num: num };
+    }
+
+    function parseDirectionInput(str) {
+        let cleanStr = str.trim();
+        const hasBrackets = cleanStr.startsWith('[') && cleanStr.endsWith(']');
+        cleanStr = cleanStr.replace(/[\[\]]/g, '').trim();
+
+        const regex = /^([\d\.]+)\s*(?:°|deg|degrees)?\s*([nNsSeEwW])\s*(?:of|\/|-)?\s*([nNsSeEwW])$/i;
+        const match = cleanStr.match(regex);
+
+        if (!match) {
+            return { numValid: false, formatValid: false, angle: NaN, cardinal: "" };
+        }
+
+        const angle = parseFloat(match[1]);
+        const d1 = match[2].toUpperCase();
+        const d2 = match[3].toUpperCase();
+
+        const cardinal = `${d1} of ${d2}`;
+        const hasDegSymbol = str.includes("°") || str.toLowerCase().includes("deg");
+
+        return {
+            numValid: !isNaN(angle),
+            formatValid: hasDegSymbol && hasBrackets,
+            angle: angle,
+            cardinal: cardinal
+        };
+    }
+
+    window.onload = generateNewProblem;
+</script>
+
+</body>
+</html>
